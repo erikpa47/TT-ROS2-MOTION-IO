@@ -1,42 +1,80 @@
-![](../../workflows/gds/badge.svg) ![](../../workflows/docs/badge.svg) ![](../../workflows/test/badge.svg) ![](../../workflows/fpga/badge.svg)
+# TT-ROS2-MOTION-IO
 
-# Tiny Tapeout Verilog Project Template
+### ROS 2 Motion and Peripheral I/O Coprocessor | Tiny Tapeout | GF180MCU
 
-- [Read the documentation for project](docs/info.md)
+![GDS](../../workflows/gds/badge.svg)
+![Documentation](../../workflows/docs/badge.svg)
+![Tests](../../workflows/test/badge.svg)
+![FPGA](../../workflows/fpga/badge.svg)
 
-## What is Tiny Tapeout?
+TT-ROS2-MOTION-IO is a hardware coprocessor for a robotics computer running ROS 2. ROS 2 runs on the host (Raspberry Pi or NVIDIA Jetson); the ASIC provides low-level motion and peripheral functions over SPI.
 
-Tiny Tapeout is an educational project that aims to make it easier and cheaper than ever to get your digital and analog designs manufactured on a real chip.
+## V1 functions
 
-To learn more and get started, visit https://tinytapeout.com.
+- SPI Mode 0, two-byte register transactions.
+- Two 8-bit PWM channels.
+- Four H-bridge direction logic outputs (IN1/IN2 per motor).
+- Two quadrature encoder inputs with signed 16-bit counters.
+- Eight bidirectional GPIO pins.
+- Active-low emergency stop and shared motor-driver enable.
 
-## Set up your Verilog project
+## Repository structure
 
-1. Add your Verilog files to the `src` folder.
-2. Edit the [info.yaml](info.yaml) and update information about your project, paying special attention to the `source_files` and `top_module` properties. If you are upgrading an existing Tiny Tapeout project, check out our [online info.yaml migration tool](https://tinytapeout.github.io/tt-yaml-upgrade-tool/).
-3. Edit [docs/info.md](docs/info.md) and add a description of your project.
-4. Adapt the testbench to your design. See [test/README.md](test/README.md) for more information.
+- `src/project.v`: complete first-pass top-level Verilog circuit.
+- `info.yaml`: Tiny Tapeout metadata and 24-pin assignment.
+- `docs/info.md`: circuit datasheet, operation, pinout and register map.
+- `test/`: Cocotb tests, testbench and simulation configuration.
+- `host/ros2/`: installable ROS 2 Python package, SPI driver, launch file and robot parameters.
 
-The GitHub action will automatically build the ASIC files using [LibreLane](https://www.zerotoasiccourse.com/terminology/librelane/).
+## ROS 2 host driver
 
-## Enable GitHub actions to build the results page
+The host driver is in [`host/ros2/`](host/ros2/README.md). It subscribes to `cmd_vel`, writes SPI motor registers, and publishes `joint_states` and `odom` from encoder feedback. See the host package README for installation and platform notes.
 
-- [Enabling GitHub Pages](https://tinytapeout.com/faq/#my-github-action-is-failing-on-the-pages-part)
+## User pin summary
 
-## Resources
+| Bus | Signals |
+|---|---|
+| ui_in[7:0] | SPI_SCLK, SPI_CS_N, SPI_MOSI, ESTOP_N, ENC_L_A/B, ENC_R_A/B |
+| uo_out[7:0] | SPI_MISO, PWM_L, L_IN1, L_IN2, PWM_R, R_IN1, R_IN2, DRIVER_EN |
+| uio[7:0] | GPIO0–GPIO7 |
 
-- [FAQ](https://tinytapeout.com/faq/)
-- [Digital design lessons](https://tinytapeout.com/digital_design/)
-- [Learn how semiconductors work](https://tinytapeout.com/siliwiz/)
-- [Join the community](https://tinytapeout.com/discord)
-- [Build your design locally](https://www.tinytapeout.com/guides/local-hardening/)
+The dedicated Tiny Tapeout clk, rst_n and ena signals are separate from the user pin buses.
 
-## What next?
+## Initial design targets
 
-- [Submit your design to the next shuttle](https://app.tinytapeout.com/).
-- Edit [this README](README.md) and explain your design, how it works, and how to test it.
-- Share your project on your social network of choice:
-  - LinkedIn [#tinytapeout](https://www.linkedin.com/search/results/content/?keywords=%23tinytapeout) [@TinyTapeout](https://www.linkedin.com/company/100708654/)
-  - Mastodon [#tinytapeout](https://chaos.social/tags/tinytapeout) [@matthewvenn](https://chaos.social/@matthewvenn)
-  - X (formerly Twitter) [#tinytapeout](https://twitter.com/hashtag/tinytapeout) [@tinytapeout](https://twitter.com/tinytapeout)
-  - Bluesky [@tinytapeout.com](https://bsky.app/profile/tinytapeout.com)
+| Parameter | V1 target |
+|---|---:|
+| System clock | 10 MHz |
+| SPI mode | 0 |
+| SPI SCLK | 500 kHz initial target; verify timing |
+| PWM resolution | 8 bits |
+| PWM frequency | clk/256 (39.06 kHz at 10 MHz) |
+| Encoder counters | signed 16-bit modulo |
+
+These are design targets, not characterized silicon specifications.
+
+## Safety
+
+ASIC pins are logic-level outputs only. An external dual H-bridge is required; motors must never connect directly to Tiny Tapeout pads. E-stop gating does not replace an independent physical motor-power safety interlock.
+
+## Development status
+
+- [x] Initial architecture and pinout.
+- [x] Initial Verilog integration and register map.
+- [ ] Review and complete Cocotb verification.
+- [ ] GF180MCU synthesis, timing and area assessment.
+- [ ] Raspberry Pi and Jetson SPI driver validation.
+- [ ] ROS 2 differential-drive integration.
+- [ ] Final GDS review and Tiny Tapeout submission.
+
+## Run simulations
+
+```bash
+cd test
+make clean
+make
+```
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).

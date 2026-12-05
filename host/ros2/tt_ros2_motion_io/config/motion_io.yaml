@@ -1,0 +1,13 @@
+tt_ros2_motion_io:
+  ros__parameters:
+    spi_bus: 0
+    spi_device: 0
+    spi_speed_hz: 500000
+    wheel_radius: 0.05
+    wheel_separation: 0.30
+    ticks_per_revolution: 360.0
+    max_wheel_speed: 1.0
+    publish_rate: 50.0
+    cmd_timeout_sec: 0.5
+    odom_frame: odom
+    base_frame: base_link

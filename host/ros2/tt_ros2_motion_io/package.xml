@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>tt_ros2_motion_io</name>
+  <version>0.1.0</version>
+  <description>ROS 2 SPI driver for the TT-ROS2-MOTION-IO Tiny Tapeout coprocessor.</description>
+  <maintainer email="102207590+erikpa47@users.noreply.github.com">Erik Paucar</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>
