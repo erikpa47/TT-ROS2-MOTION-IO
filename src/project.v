@@ -68,8 +68,6 @@ module tt_um_ros2_motion_io (
     wire cs_active = ~cs_sync[2];
     wire cs_rise = (cs_sync[2:1] == 2'b01); // CS_N deassertion edge
     wire cs_fall = (cs_sync[2:1] == 2'b10); // CS_N assertion edge
-    wire command_byte_done = cs_active && sclk_rise && (bit_count == 7);
-    wire [6:0] command_address_now = {rx_shift[5:0], mosi_sync[2]};
     wire estop_active = ~estop_sync[1];
 
     // Quadrature decoder: Gray-code adjacent transitions count +/-1.
@@ -116,7 +114,10 @@ module tt_um_ros2_motion_io (
     reg frame_error;
     reg frame_commit;
     reg frame_overrun;
-    reg [7:0] gpio_read_value;
+
+    // These are declared after the synchronizers and SPI state registers.
+    wire command_byte_done = cs_active && sclk_rise && (bit_count == 7);
+    wire [6:0] command_address_now = {rx_shift[5:0], mosi_sync[2]};
 
     function [7:0] read_register;
         input [6:0] addr;
