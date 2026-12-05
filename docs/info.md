@@ -6,7 +6,7 @@ The circuit integrates an SPI register interface, two 8-bit PWM channels, two qu
 
 ### Top-level architecture
 
-\`\`\`text
+```text
 Raspberry Pi / NVIDIA Jetson (ROS 2)
                  |
              SPI master
@@ -25,7 +25,7 @@ Raspberry Pi / NVIDIA Jetson (ROS 2)
        H-bridge       encoder A/B
            |
        Motors
-\`\`\`
+```
 
 ### SPI interface
 
@@ -136,14 +136,14 @@ All registers are 8 bits. Unlisted addresses read as zero; writes to reserved or
 
 ## Host-side ROS 2 integration
 
-ROS 2 remains on the host computer. The host driver translates \`geometry_msgs/msg/Twist\` commands into wheel commands, writes PWM/direction registers over SPI, reads encoder counters, and publishes \`sensor_msgs/msg/JointState\` and \`nav_msgs/msg/Odometry\`.
+ROS 2 remains on the host computer. The host driver translates `geometry_msgs/msg/Twist` commands into wheel commands, writes PWM/direction registers over SPI, reads encoder counters, and publishes `sensor_msgs/msg/JointState` and `nav_msgs/msg/Odometry`.
 
 For a differential-drive robot with wheel separation b:
 
-\`\`\`text
+```text
 v_left  = v_linear - (omega * b / 2)
 v_right = v_linear + (omega * b / 2)
-\`\`\`
+```
 
 Wheel-radius conversion, velocity PID, acceleration limiting and odometry integration are host responsibilities in V1. SPI is independent of the ROS 2 distribution, but the operating-system image and ROS 2 support must be checked separately for each Raspberry Pi or Jetson setup.
 
