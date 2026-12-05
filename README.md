@@ -20,10 +20,10 @@ TT-ROS2-MOTION-IO is a hardware coprocessor for a robotics computer running ROS 
 
 ## Repository structure
 
-- \`src/project.v\`: complete first-pass top-level Verilog circuit.
-- \`info.yaml\`: Tiny Tapeout metadata and 24-pin assignment.
-- \`docs/info.md\`: circuit datasheet, operation, pinout and register map.
-- \`test/\`: Cocotb tests, testbench and simulation configuration.
+- `src/project.v`: complete first-pass top-level Verilog circuit.
+- `info.yaml`: Tiny Tapeout metadata and 24-pin assignment.
+- `docs/info.md`: circuit datasheet, operation, pinout and register map.
+- `test/`: Cocotb tests, testbench and simulation configuration.
 
 ## User pin summary
 
@@ -64,11 +64,11 @@ ASIC pins are logic-level outputs only. An external dual H-bridge is required; m
 
 ## Run simulations
 
-\`\`\`bash
+```bash
 cd test
 make clean
 make
-\`\`\`
+```
 
 ## License
 
