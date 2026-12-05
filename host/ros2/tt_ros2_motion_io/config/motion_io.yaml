@@ -11,4 +11,3 @@ tt_ros2_motion_io:
     cmd_timeout_sec: 0.5
     odom_frame: odom
     base_frame: base_link
-    publish_tf: false
