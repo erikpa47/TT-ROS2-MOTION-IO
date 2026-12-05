@@ -80,8 +80,12 @@ class MotionIoSpi:
         self.write_reg(reg.PWM_LEFT, int(left_duty))
         self.write_reg(reg.PWM_RIGHT, int(right_duty))
         self.write_reg(reg.MOTOR_DIRECTION, direction & 0x0F)
-        # Second enable key; CONTROL[0] is set by enable_driver().
-        self.write_reg(reg.MOTOR_ENABLE, 0x01 if enabled else 0x00)
+        # The software watchdog may have disabled both keys. Re-arm both
+        # keys for every valid velocity command after updating safe values.
+        if enabled:
+            self.enable_driver(True)
+        else:
+            self.stop()
 
     def enable_driver(self, enabled: bool) -> None:
         self.write_reg(reg.CONTROL, 0x01 if enabled else 0x00)
