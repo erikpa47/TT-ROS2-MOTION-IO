@@ -2,7 +2,7 @@
 
 import cocotb
 from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, FallingEdge, with_timeout
+from cocotb.triggers import ClockCycles, RisingEdge, Timer
 
 
 CLK_PER_BIT = 10
@@ -45,19 +45,32 @@ async def set_encoder_states(dut, state_a, state_b):
     await ClockCycles(dut.clk, 4)
 
 
+async def wait_uart_start(dut):
+    """Wait for the UART TX line to go low, polling the complete output bus."""
+    for _ in range(20000):
+        if (int(dut.uo_out.value) & 0x01) == 0:
+            return
+        await RisingEdge(dut.clk)
+        await Timer(1, unit="ns")
+    raise AssertionError("Timed out waiting for UART telemetry")
+
+
 async def read_uart_byte(dut):
     """Receive one UART 8N1 byte from uo_out[0]."""
-    await with_timeout(FallingEdge(dut.uo_out[0]), 20000000, "ns")
+    await wait_uart_start(dut)
     await ClockCycles(dut.clk, CLK_PER_BIT // 2)
+    await Timer(1, unit="ns")
 
     assert (int(dut.uo_out.value) & 0x01) == 0, "UART start bit was not low"
 
     value = 0
     for bit in range(8):
         await ClockCycles(dut.clk, CLK_PER_BIT)
+        await Timer(1, unit="ns")
         value |= ((int(dut.uo_out.value) & 0x01) << bit)
 
     await ClockCycles(dut.clk, CLK_PER_BIT)
+    await Timer(1, unit="ns")
     assert (int(dut.uo_out.value) & 0x01) == 1, "UART stop bit was not high"
     return value
 
