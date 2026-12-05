@@ -4,7 +4,7 @@ import math
 import time
 
 import rclpy
-from geometry_msgs.msg import Quaternion, TransformStamped, Twist
+from geometry_msgs.msg import Quaternion, Twist
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
@@ -37,7 +37,6 @@ class MotionIoNode(Node):
         self.declare_parameter("cmd_timeout_sec", 0.5)
         self.declare_parameter("odom_frame", "odom")
         self.declare_parameter("base_frame", "base_link")
-        self.declare_parameter("publish_tf", False)
 
         self.wheel_radius = float(self.get_parameter("wheel_radius").value)
         self.wheel_separation = float(
@@ -52,7 +51,6 @@ class MotionIoNode(Node):
         self.cmd_timeout = float(self.get_parameter("cmd_timeout_sec").value)
         self.odom_frame = str(self.get_parameter("odom_frame").value)
         self.base_frame = str(self.get_parameter("base_frame").value)
-        self.publish_tf = bool(self.get_parameter("publish_tf").value)
 
         if self.wheel_radius <= 0 or self.wheel_separation <= 0:
             raise ValueError("wheel_radius and wheel_separation must be positive")
