@@ -24,6 +24,11 @@ TT-ROS2-MOTION-IO is a hardware coprocessor for a robotics computer running ROS 
 - `info.yaml`: Tiny Tapeout metadata and 24-pin assignment.
 - `docs/info.md`: circuit datasheet, operation, pinout and register map.
 - `test/`: Cocotb tests, testbench and simulation configuration.
+- `host/ros2/`: installable ROS 2 Python package, SPI driver, launch file and robot parameters.
+
+## ROS 2 host driver
+
+The host driver is in [`host/ros2/`](host/ros2/README.md). It subscribes to `cmd_vel`, writes SPI motor registers, and publishes `joint_states` and `odom` from encoder feedback. See the host package README for installation and platform notes.
 
 ## User pin summary
 
