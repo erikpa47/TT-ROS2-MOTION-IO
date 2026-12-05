@@ -115,9 +115,9 @@ All registers are 8 bits. Unlisted addresses read as zero; writes to reserved or
 | 0x00 | DEVICE_ID | R | Constant 0xA7 |
 | 0x01 | VERSION | R | Constant 0x01 |
 | 0x02 | CONTROL | R/W | Bit 0 is the first motor-enable key |
-| 0x03 | STATUS | R | Bit 0 E-stop active; bit 1 motor-enable register bit; bit 2 SPI frame error |
-| 0x04 | INTERRUPT_ENABLE | R/W | Reserved in V1; reads zero |
-| 0x05 | INTERRUPT_STATUS | R/W | Reserved in V1; reads zero |
+| 0x03 | STATUS | R | Bit 0 E-stop active; bit 1 motor-enable register bit; bit 2 sticky SPI frame error (cleared by reset) |
+| 0x04 | INTERRUPT_ENABLE | R | Reserved in V1; reads zero; writes ignored |
+| 0x05 | INTERRUPT_STATUS | R | Reserved in V1; reads zero; writes ignored |
 | 0x10 | PWM_LEFT | R/W | Left duty, 0–255 |
 | 0x11 | PWM_RIGHT | R/W | Right duty, 0–255 |
 | 0x12 | MOTOR_DIRECTION | R/W | Bit 0 L_IN1; bit 1 L_IN2; bit 2 R_IN1; bit 3 R_IN2 |
