@@ -1,40 +1,74 @@
-# SPDX-FileCopyrightText: © 2024 Tiny Tapeout
 # SPDX-License-Identifier: Apache-2.0
 
 import cocotb
-from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles
+from cocotb.triggers import Timer
+
+
+def expected_output(a, b, subtract):
+    """Return the packed 8-bit result and status flags."""
+    if subtract:
+        # Two's-complement subtraction: A + (~B) + 1.
+        full_result = a + ((~b) & 0b11) + 1
+        auxiliary = int((a & 1) < (b & 1))  # Borrow from bit 0.
+    else:
+        full_result = a + b
+        auxiliary = (a & 1) & (b & 1)       # Carry from bit 0.
+
+    result = full_result & 0b11
+    carry = (full_result >> 2) & 1
+    zero = int(result == 0)
+    negative = (result >> 1) & 1
+
+    sign_a = (a >> 1) & 1
+    sign_b = (b >> 1) & 1
+    sign_result = (result >> 1) & 1
+
+    if subtract:
+        overflow = int((sign_a != sign_b) and (sign_a != sign_result))
+    else:
+        overflow = int((sign_a == sign_b) and (sign_a != sign_result))
+
+    even_parity = int(result.bit_count() % 2 == 0)
+
+    return (
+        (even_parity << 7)
+        | (auxiliary << 6)
+        | (overflow << 5)
+        | (negative << 4)
+        | (zero << 3)
+        | (carry << 2)
+        | result
+    )
 
 
 @cocotb.test()
-async def test_project(dut):
-    dut._log.info("Start")
+async def test_all_alu_operations(dut):
+    dut._log.info("Checking all 32 ALU input combinations")
 
-    # Set the clock period to 10 us (100 KHz)
-    clock = Clock(dut.clk, 10, unit="us")
-    cocotb.start_soon(clock.start())
-
-    # Reset
-    dut._log.info("Reset")
-    dut.ena.value = 1
-    dut.ui_in.value = 0
-    dut.uio_in.value = 0
-    dut.rst_n.value = 0
-    await ClockCycles(dut.clk, 10)
+    dut.clk.value = 0
     dut.rst_n.value = 1
+    dut.uio_in.value = 0
+    dut.ena.value = 1
 
-    dut._log.info("Test project behavior")
+    for subtract in range(2):
+        for a in range(4):
+            for b in range(4):
+                dut.ui_in.value = a | (b << 2) | (subtract << 4)
+                await Timer(1, unit="ns")
 
-    # Set the input values you want to test
-    dut.ui_in.value = 20
-    dut.uio_in.value = 30
+                expected = expected_output(a, b, subtract)
+                actual = int(dut.uo_out.value)
 
-    # Wait for one clock cycle to see the output values
-    await ClockCycles(dut.clk, 1)
+                assert actual == expected, (
+                    f"A={a:02b}, B={b:02b}, SUB={subtract}: "
+                    f"expected uo_out={expected:08b}, got {actual:08b}"
+                )
 
-    # The following assersion is just an example of how to check the output values.
-    # Change it to match the actual expected output of your module:
-    assert dut.uo_out.value == 50
+    dut._log.info("Checking enable behavior")
+    dut.ena.value = 0
+    dut.ui_in.value = 0b11111
+    await Timer(1, unit="ns")
+    assert int(dut.uo_out.value) == 0
 
-    # Keep testing the module by changing the input values, waiting for
-    # one or more clock cycles, and asserting the expected output values.
+    assert int(dut.uio_out.value) == 0
+    assert int(dut.uio_oe.value) == 0
