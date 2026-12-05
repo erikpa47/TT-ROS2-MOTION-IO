@@ -18,7 +18,7 @@
  * clk=10 MHz and SPI SCLK<=500 kHz; timing closure is not yet characterized.
  */
 
-\`default_nettype none
+`default_nettype none
 
 module tt_um_ros2_motion_io (
     input  wire [7:0] ui_in,
@@ -66,6 +66,10 @@ module tt_um_ros2_motion_io (
     wire sclk_rise = (sclk_sync[2:1] == 2'b01);
     wire sclk_fall = (sclk_sync[2:1] == 2'b10);
     wire cs_active = ~cs_sync[2];
+    wire cs_rise = (cs_sync[2:1] == 2'b01); // CS_N deassertion edge
+    wire cs_fall = (cs_sync[2:1] == 2'b10); // CS_N assertion edge
+    wire command_byte_done = cs_active && sclk_rise && (bit_count == 7);
+    wire [6:0] command_address_now = {rx_shift[5:0], mosi_sync[2]};
     wire estop_active = ~estop_sync[1];
 
     // Quadrature decoder: Gray-code adjacent transitions count +/-1.
@@ -111,6 +115,7 @@ module tt_um_ros2_motion_io (
     reg miso_reg;
     reg frame_error;
     reg frame_commit;
+    reg frame_overrun;
     reg [7:0] gpio_read_value;
 
     function [7:0] read_register;
@@ -142,9 +147,7 @@ module tt_um_ros2_motion_io (
         end
     endfunction
 
-    // Capture SPI transaction. CS rising edge finalizes the frame.
-    reg cs_active_d;
-    wire cs_rise = (cs_sync[2:1] == 2'b01);
+    // Capture SPI transaction. CS_N rising edge finalizes the frame.
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -158,24 +161,31 @@ module tt_um_ros2_motion_io (
             miso_reg <= 0;
             frame_error <= 0;
             frame_commit <= 0;
-            cs_active_d <= 0;
+            frame_overrun <= 0;
         end else begin
             frame_commit <= 0;
-            cs_active_d <= cs_active;
 
             if (!ena) begin
                 bit_count <= 0;
+                frame_overrun <= 0;
+                miso_reg <= 0;
+            end else if (cs_rise) begin
+                if (bit_count == 16 && !frame_overrun && !read_reg)
+                    frame_commit <= 1;
+                else if (bit_count != 0 || frame_overrun)
+                    frame_error <= 1;
+                bit_count <= 0;
+                rx_shift <= 0;
+                frame_overrun <= 0;
+                miso_reg <= 0;
+            end else if (cs_fall) begin
+                bit_count <= 0;
+                rx_shift <= 0;
+                frame_overrun <= 0;
                 miso_reg <= 0;
             end else if (!cs_active) begin
-                if (cs_rise) begin
-                    if (bit_count == 16 && !read_reg)
-                        frame_commit <= 1;
-                    else if (bit_count != 0 && bit_count != 16)
-                        frame_error <= 1;
-                    bit_count <= 0;
-                    rx_shift <= 0;
-                    miso_reg <= 0;
-                end
+                bit_count <= 0;
+                miso_reg <= 0;
             end else begin
                 if (sclk_rise && bit_count < 16) begin
                     if (bit_count < 8) begin
@@ -184,7 +194,12 @@ module tt_um_ros2_motion_io (
                             command_reg <= {rx_shift[6:0], mosi_sync[2]};
                             address_reg <= {rx_shift[5:0], mosi_sync[2]};
                             read_reg <= rx_shift[6];
-                            tx_shift <= read_register({rx_shift[5:0], mosi_sync[2]});
+                            if (rx_shift[6] && command_address_now == 7'h20)
+                                tx_shift <= enc_l_count[7:0];
+                            else if (rx_shift[6] && command_address_now == 7'h22)
+                                tx_shift <= enc_r_count[7:0];
+                            else
+                                tx_shift <= read_register(command_address_now);
                         end
                     end else begin
                         rx_shift <= {rx_shift[6:0], mosi_sync[2]};
@@ -192,6 +207,8 @@ module tt_um_ros2_motion_io (
                             data_reg <= {rx_shift[6:0], mosi_sync[2]};
                     end
                     bit_count <= bit_count + 1'b1;
+                end else if (sclk_rise && bit_count == 16) begin
+                    frame_overrun <= 1'b1;
                 end
 
                 if (sclk_fall && bit_count >= 8 && bit_count < 16) begin
@@ -255,11 +272,9 @@ module tt_um_ros2_motion_io (
             if (enc_r_step > 0) enc_r_count <= enc_r_count + 16'sd1;
             else if (enc_r_step < 0) enc_r_count <= enc_r_count - 16'sd1;
 
-            if (sclk_rise && cs_active && bit_count == 7 &&
-                read_reg && address_reg == 7'h20)
+            if (command_byte_done && rx_shift[6] && command_address_now == 7'h20)
                 enc_l_snapshot <= enc_l_count;
-            if (sclk_rise && cs_active && bit_count == 7 &&
-                read_reg && address_reg == 7'h22)
+            if (command_byte_done && rx_shift[6] && command_address_now == 7'h22)
                 enc_r_snapshot <= enc_r_count;
 
             if (frame_commit && !read_reg && address_reg == 7'h24) begin
@@ -280,7 +295,7 @@ module tt_um_ros2_motion_io (
     // Two-key enable plus E-stop gate. The asynchronous E-stop pad passes
     // through synchronizers; add an independent physical power interlock.
     wire motor_enable = ena && control_reg[0] &&
-                        motor_enable_reg[0] && !estop_active;
+                        motor_enable_reg[0] && ui_in[3] && !estop_active;
 
     assign uo_out[0] = (ena && cs_active) ? miso_reg : 1'b0;
     assign uo_out[1] = motor_enable && (pwm_counter < pwm_left_reg);
@@ -295,8 +310,8 @@ module tt_um_ros2_motion_io (
     assign uio_oe = gpio_dir_reg & {8{ena}};
 
     wire _unused = &{1'b0, sclk_sync[0], mosi_sync[0],
-                     command_reg[0], cs_active_d, 1'b0};
+                     command_reg[0], 1'b0};
 
 endmodule
 
-\`default_nettype wire
+`default_nettype wire
